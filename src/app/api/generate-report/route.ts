@@ -1,11 +1,14 @@
+import { privateApiDenial } from "@/lib/private-api-auth";
 import { NextRequest, NextResponse } from 'next/server';
 
 export async function POST(request: NextRequest) {
+  const denied = privateApiDenial(request, true);
+  if (denied) return denied;
   try {
     const body = await request.json();
     
     // Get simulator URL from environment
-    const simulatorUrl = process.env.NEXT_PUBLIC_SIMULATOR_URL;
+    const simulatorUrl = process.env.SIMULATOR_URL || process.env.NEXT_PUBLIC_SIMULATOR_URL;
     
     if (!simulatorUrl) {
       return NextResponse.json(
@@ -17,6 +20,7 @@ export async function POST(request: NextRequest) {
     // Forward request to EC2 server
     const response = await fetch(`${simulatorUrl}/api/generate-report`, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
       },
@@ -24,8 +28,7 @@ export async function POST(request: NextRequest) {
     });
 
     if (!response.ok) {
-      const errorText = await response.text();
-      console.error('EC2 server error:', errorText);
+      console.error('Report server failed with HTTP status', response.status);
       return NextResponse.json(
         { error: 'Failed to generate report from server' },
         { status: response.status }
@@ -47,8 +50,7 @@ export async function POST(request: NextRequest) {
     console.error('Error generating report:', error);
     return NextResponse.json(
       { 
-        error: 'Failed to generate report',
-        details: error instanceof Error ? error.message : 'Unknown error'
+        error: 'Failed to generate report'
       },
       { status: 500 }
     );

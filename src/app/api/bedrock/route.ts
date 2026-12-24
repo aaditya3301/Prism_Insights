@@ -1,3 +1,4 @@
+import { privateApiDenial } from "@/lib/private-api-auth";
 import { NextRequest, NextResponse } from 'next/server';
 import {
   BedrockAgentRuntimeClient,
@@ -24,6 +25,8 @@ const AGENTS = {
 };
 
 export async function POST(request: NextRequest) {
+  const denied = privateApiDenial(request);
+  if (denied) return denied;
   try {
     const { prompt, sessionId, agentType = 'client-profitability' } = await request.json();
 
@@ -82,7 +85,6 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: 'Failed to invoke agent',
-        details: error instanceof Error ? error.message : 'Unknown error',
       },
       { status: 500 }
     );

@@ -1,17 +1,25 @@
+import { privateApiDenial } from "@/lib/private-api-auth";
 import { NextRequest, NextResponse } from 'next/server';
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_SIMULATOR_URL || 'http://18.218.83.240:8000';
+const BACKEND_URL = (process.env.SIMULATOR_URL || process.env.NEXT_PUBLIC_SIMULATOR_URL || 'http://127.0.0.1:8000').replace(/\/+$/, '');
 
 export async function GET(
   request: NextRequest,
-  { params }: { params: { path: string[] } }
+  { params }: { params: Promise<{ path: string[] }> }
 ) {
+  const denied = privateApiDenial(request, true);
+  if (denied) return denied;
   try {
-    const path = params.path.join('/');
+    const { path: segments } = await params;
+    if (segments.some(segment => !segment || segment === "." || segment === ".." || segment.includes("/") || segment.includes("\\"))) {
+      return NextResponse.json({ error: "Invalid simulator path." }, { status: 400 });
+    }
+    const path = segments.map(encodeURIComponent).join('/');
     const url = `${BACKEND_URL}/${path}`;
     
     const response = await fetch(url, {
       method: 'GET',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
       },
@@ -37,15 +45,22 @@ export async function GET(
 
 export async function POST(
   request: NextRequest,
-  { params }: { params: { path: string[] } }
+  { params }: { params: Promise<{ path: string[] }> }
 ) {
+  const denied = privateApiDenial(request, true);
+  if (denied) return denied;
   try {
-    const path = params.path.join('/');
+    const { path: segments } = await params;
+    if (segments.some(segment => !segment || segment === "." || segment === ".." || segment.includes("/") || segment.includes("\\"))) {
+      return NextResponse.json({ error: "Invalid simulator path." }, { status: 400 });
+    }
+    const path = segments.map(encodeURIComponent).join('/');
     const url = `${BACKEND_URL}/${path}`;
     const body = await request.json();
     
     const response = await fetch(url, {
       method: 'POST',
+      redirect: 'error',
       headers: {
         'Content-Type': 'application/json',
       },
